@@ -7,22 +7,24 @@ export async function POST(req: Request) {
   try {
     await connectToDatabase();
 
-    const { name, email, password } = await req.json();
+    const { name, email, password, role, phoneNumber } = await req.json();
     const normalizedName = typeof name === "string" ? name.trim() : "";
     const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
     const normalizedPassword = typeof password === "string" ? password : "";
+    const userRole = role === "OWNER" ? "OWNER" : "TENANT";
+    const userPhone = typeof phoneNumber === "string" ? phoneNumber.trim() : "";
 
     // Basic validation
     if (!normalizedName || !normalizedEmail || !normalizedPassword) {
       return NextResponse.json(
-        { error: "All fields are required" },
+        { error: "Name, email, and password are required" },
         { status: 400 }
       );
     }
 
-    if (normalizedPassword.length < 8) {
+    if (normalizedPassword.length < 6) {
       return NextResponse.json(
-        { error: "Password must be at least 8 characters long" },
+        { error: "Password must be at least 6 characters long" },
         { status: 400 }
       );
     }
@@ -32,7 +34,7 @@ export async function POST(req: Request) {
 
     if (existingUser) {
       return NextResponse.json(
-        { error: "User already exists" },
+        { error: "User already exists with this email" },
         { status: 409 }
       );
     }
@@ -40,12 +42,12 @@ export async function POST(req: Request) {
     // Hash password
     const hashedPassword = await bcrypt.hash(normalizedPassword, 12);
 
-    // New accounts default to tenant access. Elevated roles should be granted server-side.
     const newUser = await User.create({
       name: normalizedName,
       email: normalizedEmail,
       password: hashedPassword,
-      role: "TENANT",
+      role: userRole,
+      phoneNumber: userPhone,
     });
 
     return NextResponse.json(
@@ -61,9 +63,9 @@ export async function POST(req: Request) {
       { status: 201 }
     );
   } catch (error) {
-    console.error(error);
+    console.error("Signup error:", error);
     return NextResponse.json(
-      { error: "Something went wrong" },
+      { error: "Something went wrong during signup" },
       { status: 500 }
     );
   }
