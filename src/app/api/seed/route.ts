@@ -11,6 +11,8 @@ import Message from "@/models/Message";
 import TenantVerification from "@/models/TenantVerification";
 import Notification from "@/models/Notification";
 import PropertyInspection from "@/models/PropertyInspection";
+import Expense from "@/models/Expense";
+import PropertyInquiry from "@/models/PropertyInquiry";
 import { getCurrentUser } from "@/lib/auth";
 
 export async function POST() {
@@ -36,8 +38,15 @@ export async function POST() {
           password: hashedPassword,
           role: "OWNER",
           phoneNumber: "+91 98765 43210",
+          panNumber: "ABCDE1234F",
         });
+      } else if (!ownerUser.panNumber) {
+        ownerUser.panNumber = "ABCDE1234F";
+        await ownerUser.save();
       }
+    } else if (!ownerUser.panNumber) {
+      ownerUser.panNumber = "ABCDE1234F";
+      await ownerUser.save();
     }
 
     // Ensure demo tenant exists
@@ -355,11 +364,101 @@ export async function POST() {
       });
     }
 
+    // 10. Seed Demo Expenses for Landlord Net Yield & Tax Assistant
+    await Expense.deleteMany({ owner: ownerUser._id });
+
+    const ownerProperties = await Property.find({ owner: ownerUser._id });
+    if (ownerProperties.length > 0) {
+      await Expense.create([
+        {
+          property: ownerProperties[0]._id,
+          owner: ownerUser._id,
+          category: "PROPERTY_TAX",
+          title: "BBMP Municipal Property Tax FY 2026-27",
+          amount: 6200,
+          expenseDate: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000),
+          description: "Annual municipal house tax paid to Bruhat Bengaluru Mahanagara Palike via SAS portal.",
+          receiptUrl: "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=800&q=80",
+          paidVia: "NET_BANKING",
+          isTaxDeductible: true,
+          financialYear: "2026-27",
+        },
+        {
+          property: ownerProperties[0]._id,
+          owner: ownerUser._id,
+          category: "SOCIETY_DUES",
+          title: "Q1 Resident Welfare Society Maintenance",
+          amount: 4500,
+          expenseDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+          description: "Quarterly clubhouse, security & diesel generator maintenance charges.",
+          receiptUrl: "",
+          paidVia: "UPI",
+          isTaxDeductible: true,
+          financialYear: "2026-27",
+        },
+        {
+          property: ownerProperties[0]._id,
+          owner: ownerUser._id,
+          category: "REPAIRS",
+          title: "Kitchen Sink Mixer Tap & Plumbing Fixtures",
+          amount: 1850,
+          expenseDate: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+          description: "Replaced faulty Jaguar mixer valve and Teflon plumbing seals.",
+          receiptUrl: "",
+          paidVia: "UPI",
+          isTaxDeductible: true,
+          financialYear: "2026-27",
+        },
+        {
+          property: ownerProperties.length > 1 ? ownerProperties[1]._id : ownerProperties[0]._id,
+          owner: ownerUser._id,
+          category: "INSURANCE",
+          title: "ICICI Lombard Home & Fire Insurance Policy",
+          amount: 3200,
+          expenseDate: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
+          description: "Annual comprehensive structure & fire hazard insurance coverage.",
+          receiptUrl: "",
+          paidVia: "CREDIT_CARD",
+          isTaxDeductible: true,
+          financialYear: "2026-27",
+        },
+      ]);
+    }
+
+    // 11. Seed Demo Tenant Inquiries & Scheduled Visits
+    await PropertyInquiry.deleteMany({ owner: ownerUser._id });
+
+    if (ownerProperties.length > 0) {
+      await PropertyInquiry.create([
+        {
+          property: ownerProperties[0]._id,
+          owner: ownerUser._id,
+          applicantName: "Rohan Kulkarni",
+          applicantPhone: "+91 98450 12345",
+          applicantEmail: "rohan.kulkarni@techcorp.in",
+          visitScheduleDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+          preferredMoveInDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+          message: "Working at RMZ Ecospace. Looking for family occupancy with car parking.",
+          status: "VISIT_SCHEDULED",
+        },
+        {
+          property: ownerProperties.length > 1 ? ownerProperties[1]._id : ownerProperties[0]._id,
+          owner: ownerUser._id,
+          applicantName: "Ananya Deshmukh",
+          applicantPhone: "+91 97654 88990",
+          applicantEmail: "ananya.d@fintech.co",
+          preferredMoveInDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          message: "Would like to know if water supply is 24/7 and if small pets are allowed.",
+          status: "NEW",
+        },
+      ]);
+    }
+
     return NextResponse.json(
       {
-        message: "Demo database successfully seeded with all features!",
+        message: "Demo database successfully seeded with all features including marketplace inquiries & leads!",
         data: {
-          owner: { id: ownerUser._id, email: ownerUser.email, name: ownerUser.name },
+          owner: { id: ownerUser._id, email: ownerUser.email, name: ownerUser.name, pan: ownerUser.panNumber },
           tenant: { id: tenantUser._id, email: tenantUser.email, name: tenantUser.name, defaultPassword: "password123" },
           propertiesCount: 3,
           leasesCount: 1,
@@ -368,6 +467,8 @@ export async function POST() {
           conversationsCount: 1,
           notificationsCount: 3,
           inspectionsCount: 1,
+          expensesCount: 4,
+          inquiriesCount: 2,
         },
       },
       { status: 201 }
